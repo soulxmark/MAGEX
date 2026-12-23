@@ -261,10 +261,138 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.visibility = 'visible';
 });
 
+
 // ============================================
-// CONSOLE LOG (Optional - for debugging)
+// BOOKING & OTP VERIFICATION FORM HANDLING
+// ============================================
+
+document.addEventListener("DOMContentLoaded", () => {
+    // IMPORTANT: Replace this URL with your deployed Google Apps Script Web App URL!
+    const GAS_URL = "https://script.google.com/macros/s/YOUR_SCRIPT_ID_HERE/exec";
+    
+    const bookingForm = document.getElementById("bookingForm");
+    
+    // If the form doesn't exist on the page, don't run the script
+    if (!bookingForm) return;
+
+    const phase1 = document.getElementById("formPhase1");
+    const phase2 = document.getElementById("formPhase2");
+    const btnRequestOTP = document.getElementById("btnRequestOTP");
+    const btnVerifyOTP = document.getElementById("btnVerifyOTP");
+    const btnCancelOTP = document.getElementById("btnCancelOTP");
+    const formMessage = document.getElementById("formMessage");
+
+    let sessionToken = ""; // Stores the encrypted token temporarily
+
+    // Step 1: Submit Form & Request OTP
+    bookingForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        
+        const name = document.getElementById("b_name").value;
+        const email = document.getElementById("b_email").value;
+
+        btnRequestOTP.textContent = "Sending Code...";
+        btnRequestOTP.disabled = true;
+        formMessage.textContent = "";
+
+        try {
+            const response = await fetch(GAS_URL, {
+                method: "POST",
+                // Using text/plain prevents strict CORS preflight errors
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                    action: "requestOTP",
+                    name: name,
+                    email: email
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                sessionToken = result.token; // Save token for verification
+                phase1.style.display = "none";
+                phase2.style.display = "block";
+            } else {
+                formMessage.style.color = "red";
+                formMessage.textContent = "Error: " + result.error;
+            }
+        } catch (error) {
+            formMessage.style.color = "red";
+            formMessage.textContent = "Network error. Please try again.";
+        } finally {
+            btnRequestOTP.textContent = "Request Booking";
+            btnRequestOTP.disabled = false;
+        }
+    });
+
+    // Step 2: Verify OTP & Dispatch Booking
+    btnVerifyOTP.addEventListener("click", async () => {
+        const otpInput = document.getElementById("b_otp").value;
+        if (!otpInput || otpInput.length !== 6) {
+            formMessage.style.color = "red";
+            formMessage.textContent = "Please enter a valid 6-digit code.";
+            return;
+        }
+
+        btnVerifyOTP.textContent = "Verifying...";
+        btnVerifyOTP.disabled = true;
+        formMessage.textContent = "";
+
+        // Gather all form data
+        const payload = {
+            action: "submitBooking",
+            name: document.getElementById("b_name").value,
+            email: document.getElementById("b_email").value,
+            phone: document.getElementById("b_phone").value,
+            date: document.getElementById("b_date").value,
+            pkg: document.getElementById("b_package").value,
+            message: document.getElementById("b_message").value,
+            userOtp: otpInput,
+            token: sessionToken
+        };
+
+        try {
+            const response = await fetch(GAS_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                phase2.style.display = "none";
+                formMessage.style.color = "green";
+                formMessage.innerHTML = "<strong>Booking Confirmed!</strong><br>Check your email for the confirmation receipt.";
+                bookingForm.reset();
+            } else {
+                formMessage.style.color = "red";
+                formMessage.textContent = "Invalid code. Please try again.";
+            }
+        } catch (error) {
+            formMessage.style.color = "red";
+            formMessage.textContent = "Network error. Please try again.";
+        } finally {
+            btnVerifyOTP.textContent = "Confirm Booking";
+            btnVerifyOTP.disabled = false;
+        }
+    });
+
+    // Handle Back Button
+    btnCancelOTP.addEventListener("click", () => {
+        phase2.style.display = "none";
+        phase1.style.display = "block";
+        document.getElementById("b_otp").value = "";
+        formMessage.textContent = "";
+    });
+});
+
+// ============================================
+// CONSOLE LOG 
 // ============================================
 
 console.log('MAGE ARK Studio - Website Loaded Successfully! 📸');
 console.log('Hero Slideshow: Active ✓');
 console.log('Portfolio Gallery: Randomized ✓');
+console.log('OTP Booking System: Ready ✓');
